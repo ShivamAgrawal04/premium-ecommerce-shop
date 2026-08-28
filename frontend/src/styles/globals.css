@@ -1,0 +1,326 @@
+@import "tailwindcss";
+
+/* === The Gentleman Store — theme tokens === */
+
+:root {
+  --background: 40 16% 96%;
+  --foreground: 222 28% 8%;
+  --primary: 222 28% 8%;
+  --primary-foreground: 40 16% 96%;
+  --secondary: 40 12% 92%;
+  --secondary-foreground: 222 22% 14%;
+  --muted: 40 10% 91%;
+  --muted-foreground: 215 12% 36%;
+  --accent: 36 42% 42%;
+  --accent-foreground: 0 0% 100%;
+  --card: 0 0% 100%;
+  --card-foreground: 222 28% 8%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 222 28% 8%;
+  --border: 40 10% 84%;
+  --input: 40 10% 84%;
+  --ring: 36 42% 42%;
+  --brand: 36 42% 42%;
+  --brand-foreground: 0 0% 100%;
+  --brand-surface: 36 28% 93%;
+  --brand-muted: 36 18% 88%;
+  --destructive: 0 72% 51%;
+  --destructive-foreground: 0 0% 98%;
+  --hero-veil: 222 32% 5%;
+  --radius-sm: 0.1875rem;
+  --radius-md: 0.3125rem;
+  --radius-lg: 0.4375rem;
+  --shadow-soft: 0 1px 3px rgba(11, 18, 32, 0.05);
+  --shadow-medium:
+    0 8px 24px -8px rgba(11, 18, 32, 0.14), 0 2px 6px rgba(11, 18, 32, 0.05);
+  --shadow-strong:
+    0 20px 40px -16px rgba(11, 18, 32, 0.2), 0 6px 12px rgba(11, 18, 32, 0.07);
+}
+
+.dark {
+  --background: 222 32% 5%;
+  --foreground: 40 18% 94%;
+  --primary: 40 18% 94%;
+  --primary-foreground: 222 32% 5%;
+  --secondary: 222 24% 10%;
+  --secondary-foreground: 40 16% 90%;
+  --muted: 222 20% 12%;
+  --muted-foreground: 215 10% 62%;
+  --accent: 36 40% 55%;
+  --accent-foreground: 222 32% 6%;
+  --card: 222 26% 8%;
+  --card-foreground: 40 18% 94%;
+  --popover: 222 26% 8%;
+  --popover-foreground: 40 18% 94%;
+  --border: 222 16% 16%;
+  --input: 222 16% 16%;
+  --ring: 36 40% 55%;
+  --brand: 36 40% 55%;
+  --brand-foreground: 222 32% 6%;
+  --brand-surface: 222 22% 11%;
+  --brand-muted: 222 18% 13%;
+  --destructive: 0 62% 50%;
+  --destructive-foreground: 0 0% 98%;
+  --hero-veil: 222 32% 5%;
+  --shadow-soft: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --shadow-medium:
+    0 8px 24px -8px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.25);
+  --shadow-strong:
+    0 20px 40px -16px rgba(0, 0, 0, 0.55), 0 6px 12px rgba(0, 0, 0, 0.3);
+}
+
+@theme inline {
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+  --color-brand: hsl(var(--brand));
+  --color-brand-foreground: hsl(var(--brand-foreground));
+  --color-brand-surface: hsl(var(--brand-surface));
+  --color-brand-muted: hsl(var(--brand-muted));
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+  --color-hero-veil: hsl(var(--hero-veil));
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --shadow-soft: var(--shadow-soft);
+  --shadow-medium: var(--shadow-medium);
+  --shadow-strong: var(--shadow-strong);
+  --font-display: var(--font-cormorant);
+  --font-sans: var(--font-outfit);
+}
+
+* {
+  border-color: hsl(var(--border));
+}
+
+html {
+  /* Native wheel/trackpad scrolling — CSS "smooth" makes continuous scroll feel laggy */
+  scroll-behavior: auto;
+  scroll-padding-top: 5.5rem;
+  color-scheme: light;
+  -webkit-overflow-scrolling: touch;
+}
+
+html.dark {
+  color-scheme: dark;
+}
+
+/* Toast close button — inside toast, right side, vertically centered */
+[data-sonner-toaster] {
+  --toast-close-button-start: unset;
+  --toast-close-button-end: 0.5rem;
+  --toast-close-button-transform: translateY(-50%);
+}
+
+[data-sonner-toast][data-styled="true"] {
+  padding-inline-end: 2.25rem;
+}
+
+[data-sonner-toast][data-styled="true"] [data-close-button] {
+  top: 50% !important;
+  left: auto !important;
+  right: 0.5rem !important;
+  transform: translateY(-50%) !important;
+}
+
+body {
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body {
+    transition:
+      background-color 0.2s ease,
+      color 0.2s ease;
+  }
+}
+
+::selection {
+  background: hsl(var(--brand) / 0.25);
+}
+
+:focus-visible {
+  outline: 2px solid hsl(var(--brand));
+  outline-offset: 2px;
+}
+
+/* GPU-friendly marquee */
+@keyframes marquee-x {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.marquee-track {
+  animation: marquee-x 32s linear infinite;
+  will-change: transform;
+}
+
+.marquee-track:hover {
+  animation-play-state: paused;
+}
+
+@keyframes float-soft {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -4px, 0);
+  }
+}
+
+.float-soft {
+  display: inline-flex;
+  animation: float-soft 3.2s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+  will-change: transform;
+  backface-visibility: hidden;
+  transform: translateZ(0);
+  contain: layout style;
+}
+
+.fade-in-view {
+  opacity: 0;
+  transform: translate3d(0, 16px, 0);
+  animation: fade-in-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Instant product grid when returning via “Back to …” (no laggy re-entrance) */
+html.skip-card-anim .fade-in-view {
+  opacity: 1;
+  transform: none;
+  animation: none;
+}
+
+@keyframes fade-in-up {
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* Sheet / drawer slide animations (tailwindcss-animate not bundled) */
+@keyframes sheet-overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sheet-overlay-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes sheet-slide-in-left {
+  from {
+    transform: translate3d(-100%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes sheet-slide-out-left {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-100%, 0, 0);
+  }
+}
+
+@keyframes sheet-slide-in-right {
+  from {
+    transform: translate3d(100%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes sheet-slide-out-right {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+.sheet-overlay {
+  animation: sheet-overlay-in 0.28s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+
+.sheet-overlay[data-state="closed"] {
+  animation: sheet-overlay-out 0.22s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+
+.sheet-panel-left[data-state="open"] {
+  animation: sheet-slide-in-left 0.36s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+
+.sheet-panel-left[data-state="closed"] {
+  animation: sheet-slide-out-left 0.28s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+
+.sheet-panel-right[data-state="open"] {
+  animation: sheet-slide-in-right 0.36s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+
+.sheet-panel-right[data-state="closed"] {
+  animation: sheet-slide-out-right 0.28s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .marquee-track,
+  .float-soft,
+  .fade-in-view {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .sheet-overlay,
+  .sheet-panel-left,
+  .sheet-panel-right {
+    animation: none !important;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* === The Gentleman Store — custom styles === */

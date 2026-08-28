@@ -1,0 +1,31 @@
+# Root
+node_modules/
+.DS_Store
+*.log
+.vscode/
+.idea/
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+!.dev.vars
+
+# Frontend (Next.js)
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/.open-next/
+frontend/.wrangler/
+frontend/build/
+frontend/coverage/
+frontend/.vercel/
+frontend/*.tsbuildinfo
+frontend/next-env.d.ts
+frontend/cloudflare-env.d.ts
+
+# Backend
+backend/node_modules/
+backend/dist/
+backend/coverage/
+backend/*.log

@@ -1,0 +1,24 @@
+import { Router } from 'express';
+import { authRateLimiter } from '@/middlewares/rate-limiter.js';
+import { validate } from '@/middlewares/validate.js';
+import { asyncHandler } from '@/shared/utils/async-handler.js';
+import { authenticate } from '@/middlewares/auth.js';
+import { requireVerifiedUser } from '@/middlewares/require-verified-user.js';
+import { ContentController } from './content.controller.js';
+import { createLeadSchema, createReviewSchema } from './admin.schema.js';
+
+const router = Router();
+router.get('/products', asyncHandler(ContentController.products));
+router.get('/products/:productSlug', asyncHandler(ContentController.product));
+router.get('/products/:productSlug/reviews', asyncHandler(ContentController.reviews));
+router.get('/collections', asyncHandler(ContentController.collections));
+router.get('/collections/:slug', asyncHandler(ContentController.collection));
+router.get('/offers', asyncHandler(ContentController.offers));
+router.get('/categories', asyncHandler(ContentController.categories));
+router.get('/site-settings', asyncHandler(ContentController.siteSettings));
+router.post('/leads', authRateLimiter, validate(createLeadSchema), asyncHandler(ContentController.lead));
+router.post('/products/:productSlug/reviews', authenticate, requireVerifiedUser, authRateLimiter, validate(createReviewSchema), asyncHandler(ContentController.review));
+router.get('/wishlist', authenticate, requireVerifiedUser, asyncHandler(ContentController.wishlist));
+router.post('/wishlist/:productSlug', authenticate, requireVerifiedUser, asyncHandler(ContentController.addWishlist));
+router.delete('/wishlist/:productSlug', authenticate, requireVerifiedUser, asyncHandler(ContentController.removeWishlist));
+export default router;

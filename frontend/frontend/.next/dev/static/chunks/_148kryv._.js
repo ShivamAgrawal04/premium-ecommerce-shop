@@ -1288,8 +1288,7 @@ function ParallaxMedia({ src, alt, className, sizes, priority }) {
         offset: [
             "start end",
             "end start"
-        ],
-        layoutEffect: false
+        ]
     });
     const y = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$framer$2d$motion$2f$dist$2f$es$2f$value$2f$use$2d$transform$2e$mjs__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useTransform"])(scrollYProgress, [
         0,
@@ -1329,17 +1328,17 @@ function ParallaxMedia({ src, alt, className, sizes, priority }) {
                 className: "object-cover"
             }, void 0, false, {
                 fileName: "[project]/src/components/shared/parallax-media.tsx",
-                lineNumber: 42,
+                lineNumber: 41,
                 columnNumber: 9
             }, this)
         }, void 0, false, {
             fileName: "[project]/src/components/shared/parallax-media.tsx",
-            lineNumber: 41,
+            lineNumber: 40,
             columnNumber: 7
         }, this)
     }, void 0, false, {
         fileName: "[project]/src/components/shared/parallax-media.tsx",
-        lineNumber: 40,
+        lineNumber: 39,
         columnNumber: 5
     }, this);
 }

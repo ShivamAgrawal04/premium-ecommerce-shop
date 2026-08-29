@@ -12,3 +12,4 @@ export * from './collections.js';
 export * from './offers.js';
 export * from './product-categories.js';
 export * from './site-settings.js';
+export * from './bills.js';

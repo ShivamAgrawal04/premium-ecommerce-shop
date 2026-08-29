@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Globe, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { PageHeader } from "@/components/layout/page-header";
 import {
   getAuthConfig,
@@ -64,9 +65,9 @@ function RegisterPageContent() {
   }, []);
 
   async function finishSignUp(user: User) {
-    const resolved = await adoptUser(user);
+    await adoptUser(user);
     toastSuccess("Account created successfully");
-    router.replace(isAdminUser(resolved) ? "/admin" : "/account");
+    router.replace(isAdminUser(user) ? "/admin" : "/account");
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -279,9 +280,8 @@ function RegisterPageContent() {
             >
               Password
             </label>
-            <Input
+            <PasswordInput
               id="password"
-              type="password"
               autoComplete="new-password"
               required
               minLength={8}

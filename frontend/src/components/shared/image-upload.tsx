@@ -12,12 +12,14 @@ const MAX_SIZE_MB = 10;
 const ACCEPT = "image/jpeg,image/png,image/webp,image/gif";
 
 interface ImageUploadProps {
-  folder: "products" | "reviews" | "avatars";
+  folder: "products" | "collections" | "reviews" | "avatars";
   value: string[];
   onChange: (urls: string[]) => void;
   maxFiles?: number;
   className?: string;
   label?: string;
+  /** Larger preview for single cover/hero images */
+  previewLayout?: "thumb" | "cover";
 }
 
 export function ImageUpload({
@@ -27,6 +29,7 @@ export function ImageUpload({
   maxFiles = 5,
   className,
   label = "Upload images",
+  previewLayout = "thumb",
 }: ImageUploadProps) {
   const inputRef = React.useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = React.useState(false);
@@ -121,11 +124,21 @@ export function ImageUpload({
       <p className="text-sm font-medium">{label}</p>
 
       {value.length > 0 && (
-        <div className="flex flex-wrap gap-3">
+        <div
+          className={cn(
+            "flex flex-wrap gap-3",
+            previewLayout === "cover" && "flex-col",
+          )}
+        >
           {value.map((url, index) => (
             <div
               key={url}
-              className="group relative h-24 w-24 overflow-hidden border border-border bg-secondary"
+              className={cn(
+                "group relative overflow-hidden border border-border bg-secondary",
+                previewLayout === "cover"
+                  ? "aspect-[16/10] w-full max-w-lg"
+                  : "h-24 w-24",
+              )}
             >
               <img
                 src={url}

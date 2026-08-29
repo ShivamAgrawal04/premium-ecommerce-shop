@@ -16,6 +16,9 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
+  turbopack: {
+    root: process.cwd(),
+  },
   images: {
     remotePatterns: getProductImageRemotePatterns(),
     formats: ["image/avif", "image/webp"],

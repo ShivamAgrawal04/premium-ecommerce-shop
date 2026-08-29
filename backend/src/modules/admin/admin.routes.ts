@@ -2,12 +2,15 @@ import { Router } from 'express';
 import { authenticate, authorize } from '@/middlewares/auth.js';
 import { validate } from '@/middlewares/validate.js';
 import { asyncHandler } from '@/shared/utils/async-handler.js';
+import { ROLES } from '@/shared/roles.js';
 import { AdminController } from './admin.controller.js';
 import {
+  createBillSchema,
   createCategorySchema,
   createCollectionSchema,
   createOfferSchema,
   createProductSchema,
+  createStaffUserSchema,
   idSchema,
   leadStatusSchema,
   moderationSchema,
@@ -16,10 +19,11 @@ import {
   updateOfferSchema,
   updateProductSchema,
   updateSiteSettingsSchema,
+  updateStaffUserSchema,
 } from './admin.schema.js';
 
 const router = Router();
-router.use(authenticate, authorize('admin'));
+router.use(authenticate, authorize(ROLES.ADMIN, ROLES.SUPER_ADMIN));
 
 router.get('/products', asyncHandler(AdminController.products));
 router.post('/products', validate(createProductSchema), asyncHandler(AdminController.createProduct));
@@ -49,6 +53,33 @@ router.patch('/categories/:id', validate(updateCategorySchema), asyncHandler(Adm
 router.delete('/categories/:id', validate(idSchema), asyncHandler(AdminController.deleteCategory));
 
 router.get('/site-settings', asyncHandler(AdminController.siteSettings));
-router.patch('/site-settings', validate(updateSiteSettingsSchema), asyncHandler(AdminController.updateSiteSettings));
+// Website settings are locked to super_admin only
+router.patch(
+  '/site-settings',
+  authorize(ROLES.SUPER_ADMIN),
+  validate(updateSiteSettingsSchema),
+  asyncHandler(AdminController.updateSiteSettings),
+);
+
+// User / admin management — super_admin only
+router.get('/users', authorize(ROLES.SUPER_ADMIN), asyncHandler(AdminController.users));
+router.post(
+  '/users',
+  authorize(ROLES.SUPER_ADMIN),
+  validate(createStaffUserSchema),
+  asyncHandler(AdminController.createUser),
+);
+router.patch(
+  '/users/:id',
+  authorize(ROLES.SUPER_ADMIN),
+  validate(updateStaffUserSchema),
+  asyncHandler(AdminController.updateUser),
+);
+
+// Billing — admin + super_admin
+router.get('/bills', asyncHandler(AdminController.bills));
+router.post('/bills', validate(createBillSchema), asyncHandler(AdminController.createBill));
+router.post('/bills/:id/send', validate(idSchema), asyncHandler(AdminController.sendBill));
+router.delete('/bills/:id', validate(idSchema), asyncHandler(AdminController.deleteBill));
 
 export default router;

@@ -9,7 +9,7 @@ const allowedContentTypes = [
 
 export const signUploadSchema = z.object({
   body: z.object({
-    folder: z.enum(['products', 'reviews', 'avatars']),
+    folder: z.enum(['products', 'collections', 'reviews', 'avatars']),
     contentType: z.enum(allowedContentTypes),
     fileSize: z.number().int().positive(),
   }),

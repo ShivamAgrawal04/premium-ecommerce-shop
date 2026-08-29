@@ -17,9 +17,10 @@ export default function OAuthSuccessPage() {
     (async () => {
       try {
         const user = await getCurrentUser();
-        const resolved = await adoptUser(user);
         if (cancelled) return;
-        router.replace(isAdminUser(resolved) ? "/admin" : "/account");
+        await adoptUser(user);
+        if (cancelled) return;
+        router.replace(isAdminUser(user) ? "/admin" : "/account");
       } catch {
         if (!cancelled) {
           setError(

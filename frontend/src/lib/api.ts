@@ -8,6 +8,8 @@ export interface User {
   phoneVerified: boolean;
   role: string;
   linkedProviders?: string[];
+  createdAt?: string | Date | null;
+  updatedAt?: string | Date | null;
 }
 
 interface ApiResponse<T> {
@@ -544,7 +546,7 @@ interface PresignResult {
 /** Upload directly to Supabase/S3/R2 — file never passes through our backend. */
 export async function uploadImage(
   file: File,
-  folder: "products" | "reviews" | "avatars",
+  folder: "products" | "collections" | "reviews" | "avatars",
 ): Promise<UploadResult> {
   const presign = await request<PresignResult>("/upload/sign", {
     method: "POST",
@@ -586,4 +588,94 @@ export function deleteUploadedImage(url: string) {
     method: "POST",
     body: JSON.stringify({ url }),
   });
+}
+
+export type StaffManagedRole = "admin" | "user";
+
+export function getAdminUsers() {
+  return request<User[]>("/admin/users");
+}
+
+export function createAdminUser(input: {
+  name: string;
+  email: string;
+  password: string;
+  phone?: string | null;
+  role: StaffManagedRole;
+}) {
+  return request<User>("/admin/users", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function updateAdminUser(
+  id: string,
+  input: {
+    name?: string;
+    email?: string | null;
+    phone?: string | null;
+    avatarUrl?: string | null;
+    role?: StaffManagedRole;
+    emailVerified?: boolean;
+    phoneVerified?: boolean;
+    password?: string;
+  },
+) {
+  return request<User>(`/admin/users/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+}
+
+export interface AdminBill {
+  id: string;
+  customerName: string;
+  customerPhone: string;
+  customerEmail: string | null;
+  amount: number;
+  currency: string;
+  description: string;
+  itemsJson: string;
+  notes: string;
+  status: string;
+  whatsappUrl: string | null;
+  pdfUrl: string | null;
+  createdBy: string | null;
+  sentAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export function getAdminBills() {
+  return request<AdminBill[]>("/admin/bills");
+}
+
+export function createAdminBill(input: {
+  customerName: string;
+  customerPhone: string;
+  customerEmail?: string | null;
+  amount: number;
+  description?: string;
+  items?: Array<{ label: string; amount: number }>;
+  notes?: string;
+}) {
+  return request<AdminBill>("/admin/bills", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function sendAdminBill(id: string) {
+  return request<{
+    bill: AdminBill;
+    whatsappUrl: string;
+    pdfUrl: string | null;
+    message: string;
+    smsHint: string;
+  }>(`/admin/bills/${id}/send`, { method: "POST" });
+}
+
+export function deleteAdminBill(id: string) {
+  return request<void>(`/admin/bills/${id}`, { method: "DELETE" });
 }

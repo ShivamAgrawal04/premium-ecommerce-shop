@@ -3,6 +3,7 @@ import type { AuthenticatedRequest } from '@/shared/types/index.js';
 import { env } from '@/config/env.js';
 import { ApiError } from '@/shared/errors/api-error.js';
 import { ApiResponse } from '@/shared/utils/api-response.js';
+import { isStaffRole } from '@/shared/roles.js';
 import {
   createPresignedUpload,
   deleteUploadedImageByUrl,
@@ -13,13 +14,13 @@ function canDeleteStorageKey(
   key: string,
   user: NonNullable<AuthenticatedRequest['user']>,
 ): boolean {
-  if (user.role === 'admin') {
+  if (isStaffRole(user.role)) {
     return true;
   }
 
   const [folder, ownerId] = key.split('/');
 
-  if (folder === 'products') {
+  if (folder === 'products' || folder === 'collections') {
     return false;
   }
 
@@ -33,13 +34,16 @@ function canDeleteStorageKey(
 export class UploadController {
   static signUpload = async (req: AuthenticatedRequest, res: Response) => {
     const { folder, contentType, fileSize } = req.body as {
-      folder: 'products' | 'reviews' | 'avatars';
+      folder: 'products' | 'collections' | 'reviews' | 'avatars';
       contentType: string;
       fileSize: number;
     };
 
-    if (folder === 'products' && req.user?.role !== 'admin') {
-      throw ApiError.forbidden('Only admins can upload product images');
+    if (
+      (folder === 'products' || folder === 'collections') &&
+      !isStaffRole(req.user?.role)
+    ) {
+      throw ApiError.forbidden('Only admins can upload product and collection images');
     }
 
     if (!req.user?.userId) {

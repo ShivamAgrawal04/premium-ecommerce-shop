@@ -8,12 +8,14 @@ import {
   FolderOpen,
   LayoutDashboard,
   Package,
+  Receipt,
   Settings,
   ShieldAlert,
   Star,
   Tag,
   Tags,
   Trash2,
+  UserCog,
   Users,
   X,
 } from "lucide-react";
@@ -26,12 +28,16 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { AdminAccessGate } from "@/components/admin/admin-gate";
+import { BillingPanel } from "@/components/admin/billing-panel";
 import { CategoryForm } from "@/components/admin/category-form";
 import { CollectionForm } from "@/components/admin/collection-form";
 import { OfferForm } from "@/components/admin/offer-form";
 import { ProductForm } from "@/components/admin/product-form";
 import { SiteSettingsForm } from "@/components/admin/site-settings-form";
+import { UsersManagement } from "@/components/admin/users-management";
 import { PageHeader } from "@/components/layout/page-header";
+import { useSession } from "@/components/providers/session-provider";
+import { isSuperAdminUser } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import {
   getAdminLeads,
@@ -40,15 +46,18 @@ import {
   deleteAdminCollection,
   deleteAdminCategory,
   deleteAdminOffer,
+  getAdminBills,
   getAdminCategories,
   getAdminCollections,
   getAdminOffers,
   getAdminReviews,
   getAdminSiteSettings,
+  getAdminUsers,
   ApiClientError,
   updateAdminLead,
   updateReviewModeration,
   updateAdminProduct,
+  type AdminBill,
   type AdminCategory,
   type AdminCollection,
   type AdminLead,
@@ -56,21 +65,24 @@ import {
   type AdminProduct,
   type ModerationItem,
   type SiteSettings,
+  type User,
 } from "@/lib/api";
 import { toastError, toastInfo, toastSuccess } from "@/lib/toast";
 
-const tabs = [
+const baseTabs = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "products", label: "Products", icon: Package },
   { id: "collections", label: "Collections", icon: FolderOpen },
   { id: "categories", label: "Categories", icon: Tags },
   { id: "offers", label: "Offers", icon: Tag },
-  { id: "settings", label: "Settings", icon: Settings },
+  { id: "billing", label: "Billing", icon: Receipt },
+  { id: "settings", label: "Settings", icon: Settings, superOnly: true },
+  { id: "users", label: "Users", icon: UserCog, superOnly: true },
   { id: "leads", label: "Leads", icon: Users },
   { id: "reviews", label: "Reviews", icon: Star },
 ] as const;
 
-type Tab = (typeof tabs)[number]["id"];
+type Tab = (typeof baseTabs)[number]["id"];
 
 const availabilityLabel: Record<string, string> = {
   "in-stock": "In stock",
@@ -88,6 +100,15 @@ export default function AdminPage() {
 
 function AdminPanel() {
   const router = useRouter();
+  const { user: sessionUser } = useSession();
+  const isSuper = isSuperAdminUser(sessionUser);
+  const visibleTabs = React.useMemo(
+    () =>
+      baseTabs.filter(
+        (item) => !("superOnly" in item && item.superOnly) || isSuper,
+      ),
+    [isSuper],
+  );
   const [tab, setTab] = React.useState<Tab>("overview");
   const [products, setProducts] = React.useState<AdminProduct[]>([]);
   const [collections, setCollections] = React.useState<AdminCollection[]>([]);
@@ -97,6 +118,8 @@ function AdminPanel() {
   const [reviews, setReviews] = React.useState<ModerationItem[]>([]);
   const [siteSettings, setSiteSettings] =
     React.useState<SiteSettings | null>(null);
+  const [managedUsers, setManagedUsers] = React.useState<User[]>([]);
+  const [bills, setBills] = React.useState<AdminBill[]>([]);
   const [error, setError] = React.useState("");
   const [loading, setLoading] = React.useState(true);
   const [editingProductId, setEditingProductId] = React.useState<string | null>(
@@ -141,6 +164,8 @@ function AdminPanel() {
           nextLeads,
           nextReviews,
           nextSiteSettings,
+          nextBills,
+          nextUsers,
         ] = await Promise.all([
           getAdminProducts(),
           getAdminCollections(),
@@ -149,6 +174,13 @@ function AdminPanel() {
           getAdminLeads(),
           getAdminReviews(),
           getAdminSiteSettings(),
+          getAdminBills().catch((reason) => {
+            toastError(reason, "Unable to load bills");
+            return [] as AdminBill[];
+          }),
+          isSuperAdminUser(sessionUser)
+            ? getAdminUsers().catch(() => [] as User[])
+            : Promise.resolve([] as User[]),
         ]);
         if (cancelled) return;
         setProducts(nextProducts);
@@ -158,6 +190,8 @@ function AdminPanel() {
         setLeads(nextLeads);
         setReviews(nextReviews);
         setSiteSettings(nextSiteSettings);
+        setBills(nextBills);
+        setManagedUsers(nextUsers);
       } catch (reason) {
         if (cancelled) return;
         if (reason instanceof ApiClientError && reason.status === 401) {
@@ -184,7 +218,10 @@ function AdminPanel() {
     return () => {
       cancelled = true;
     };
-  }, [router]);
+  }, [router, sessionUser]);
+
+  const activeTab =
+    !isSuper && (tab === "settings" || tab === "users") ? "overview" : tab;
 
   async function moderateReview(item: ModerationItem, approved: boolean) {
     try {
@@ -280,9 +317,40 @@ function AdminPanel() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[50vh] items-center justify-center">
-        <p className="text-muted-foreground">Loading admin panel...</p>
-      </div>
+      <>
+        <PageHeader
+          title="Admin Panel"
+          description="Products use Collection (occasion) + Category (type). Collection pages show products with a matching collection slug."
+        />
+        <div className="px-6 pb-20 sm:px-10 lg:px-16 xl:px-24 2xl:px-32">
+          <div className="flex flex-col gap-8 lg:flex-row">
+            <nav className="flex shrink-0 flex-row gap-1 overflow-x-auto border-b border-border pb-3 lg:w-52 lg:flex-col lg:border-b-0 lg:border-r lg:pb-0 lg:pr-6">
+              {visibleTabs.map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setTab(id)}
+                  className={cn(
+                    "flex items-center gap-2.5 px-4 py-2.5 text-left text-sm transition-colors",
+                    activeTab === id
+                      ? "bg-brand text-brand-foreground"
+                      : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+                  )}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  {label}
+                </button>
+              ))}
+            </nav>
+            <div className="min-w-0 flex-1 space-y-4">
+              <div className="h-8 w-48 animate-pulse bg-secondary" />
+              <div className="h-40 animate-pulse bg-secondary/70" />
+              <div className="h-40 animate-pulse bg-secondary/50" />
+              <p className="text-sm text-muted-foreground">Loading admin data…</p>
+            </div>
+          </div>
+        </div>
+      </>
     );
   }
 
@@ -317,14 +385,14 @@ function AdminPanel() {
 
         <div className="flex flex-col gap-8 lg:flex-row">
           <nav className="flex shrink-0 flex-row gap-1 overflow-x-auto border-b border-border pb-3 lg:w-52 lg:flex-col lg:border-b-0 lg:border-r lg:pb-0 lg:pr-6">
-            {tabs.map(({ id, label, icon: Icon }) => (
+            {visibleTabs.map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
                 type="button"
                 onClick={() => setTab(id)}
                 className={cn(
                   "flex items-center gap-2.5 px-4 py-2.5 text-left text-sm transition-colors",
-                  tab === id
+                  activeTab === id
                     ? "bg-brand text-brand-foreground"
                     : "text-muted-foreground hover:bg-secondary hover:text-foreground",
                 )}
@@ -336,7 +404,7 @@ function AdminPanel() {
           </nav>
 
           <div className="min-w-0 flex-1">
-            {tab === "overview" && (
+            {activeTab === "overview" && (
               <div className="space-y-6">
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                   {stats.map(({ label, value, icon: Icon, hint }) => (
@@ -399,7 +467,7 @@ function AdminPanel() {
               </div>
             )}
 
-            {tab === "products" && (
+            {activeTab === "products" && (
               <div className="space-y-8">
                 <div ref={formRef}>
                   <ProductForm
@@ -586,10 +654,11 @@ function AdminPanel() {
               </div>
             )}
 
-            {tab === "collections" && (
+            {activeTab === "collections" && (
               <div className="space-y-8">
                 <div ref={collectionFormRef}>
                   <CollectionForm
+                    key={editingCollection?.id ?? "new-collection"}
                     collection={editingCollection}
                     onSuccess={handleCollectionSaved}
                     onCancel={() => setEditingCollectionId(null)}
@@ -679,7 +748,7 @@ function AdminPanel() {
               </div>
             )}
 
-            {tab === "categories" && (
+            {activeTab === "categories" && (
               <div className="space-y-8">
                 <div ref={categoryFormRef}>
                   <CategoryForm
@@ -763,7 +832,7 @@ function AdminPanel() {
               </div>
             )}
 
-            {tab === "offers" && (
+            {activeTab === "offers" && (
               <div className="space-y-8">
                 <div ref={offerFormRef}>
                   <OfferForm
@@ -848,22 +917,47 @@ function AdminPanel() {
               </div>
             )}
 
-            {tab === "settings" && (
+            {activeTab === "billing" && (
+              <BillingPanel
+                bills={bills}
+                products={products}
+                onChange={setBills}
+              />
+            )}
+
+            {activeTab === "settings" && (
               <div className="space-y-8">
-                {siteSettings ? (
-                  <SiteSettingsForm
-                    settings={siteSettings}
-                    onSuccess={(saved) => setSiteSettings(saved)}
-                  />
+                {isSuper ? (
+                  siteSettings ? (
+                    <SiteSettingsForm
+                      settings={siteSettings}
+                      onSuccess={(saved) => setSiteSettings(saved)}
+                    />
+                  ) : (
+                    <p className="text-muted-foreground">
+                      Unable to load store settings.
+                    </p>
+                  )
                 ) : (
-                  <p className="text-muted-foreground">
-                    Unable to load store settings.
-                  </p>
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Settings locked</CardTitle>
+                      <CardDescription>
+                        Website settings can only be changed by the super admin.
+                        Ask the super admin if you need updates to About, footer,
+                        or WhatsApp number.
+                      </CardDescription>
+                    </CardHeader>
+                  </Card>
                 )}
               </div>
             )}
 
-            {tab === "leads" && (
+            {activeTab === "users" && isSuper && (
+              <UsersManagement users={managedUsers} onChange={setManagedUsers} />
+            )}
+
+            {activeTab === "leads" && (
               <div className="space-y-3">
                 <h2 className="font-display text-xl tracking-wide">
                   Customer Leads
@@ -919,7 +1013,7 @@ function AdminPanel() {
               </div>
             )}
 
-            {tab === "reviews" && (
+            {activeTab === "reviews" && (
               <ModerationList items={reviews} onChange={moderateReview} />
             )}
           </div>

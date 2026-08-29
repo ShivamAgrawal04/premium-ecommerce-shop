@@ -90,7 +90,7 @@ export function isStorageConfigured(): boolean {
 /** Returns a presigned URL so the browser uploads directly to storage (no file through this server). */
 export async function createPresignedUpload(
   mimeType: string,
-  folder: 'products' | 'reviews' | 'avatars',
+  folder: 'products' | 'collections' | 'reviews' | 'avatars',
   options?: { userId?: string; fileSize?: number },
 ): Promise<{ uploadUrl: string; publicUrl: string; key: string }> {
   if (!isStorageConfigured()) {
@@ -121,4 +121,33 @@ export async function deleteImage(key: string): Promise<void> {
       Key: key,
     }),
   );
+}
+
+/** Server-side upload (e.g. generated PDF invoices) to Supabase/S3. */
+export async function uploadBuffer(options: {
+  buffer: Buffer;
+  folder: string;
+  fileName: string;
+  contentType: string;
+}): Promise<{ publicUrl: string; key: string }> {
+  if (!isStorageConfigured()) {
+    throw ApiError.internal(
+      'Object storage is not configured. Set STORAGE_* vars in backend .env for PDF uploads.',
+    );
+  }
+
+  const safeName = options.fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
+  const key = `${options.folder}/${safeName}`;
+
+  await getClient().send(
+    new PutObjectCommand({
+      Bucket: env.STORAGE_BUCKET,
+      Key: key,
+      Body: options.buffer,
+      ContentType: options.contentType,
+      ContentLength: options.buffer.length,
+    }),
+  );
+
+  return { publicUrl: buildPublicUrl(key), key };
 }

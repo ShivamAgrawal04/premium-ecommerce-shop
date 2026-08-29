@@ -2,7 +2,6 @@
 node_modules/
 .DS_Store
 *.log
-.vscode/
 .idea/
 
 # Env / secrets
@@ -10,6 +9,10 @@ node_modules/
 .env.*
 !.env.example
 !.dev.vars
+
+# Local seed scripts (may contain demo credentials) — copy from *.example.ts
+backend/scripts/seed-*.ts
+!backend/scripts/seed-*.example.ts
 
 # Frontend (Next.js)
 frontend/node_modules/

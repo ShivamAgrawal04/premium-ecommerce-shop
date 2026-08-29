@@ -11,6 +11,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { ImageUpload } from "@/components/shared/image-upload";
 import {
   createAdminCollection,
   updateAdminCollection,
@@ -37,31 +38,28 @@ const empty = {
   published: true,
 };
 
+function getBaseline(collection: AdminCollection | null) {
+  if (!collection) return empty;
+  return {
+    name: collection.name,
+    slug: collection.slug,
+    description: collection.description,
+    tagline: collection.tagline,
+    heroImage: collection.heroImage,
+    image: collection.image,
+    sortOrder: String(collection.sortOrder ?? 0),
+    published: collection.published,
+  };
+}
+
 export function CollectionForm({
   collection,
   onSuccess,
   onCancel,
 }: CollectionFormProps) {
-  const [form, setForm] = React.useState(empty);
+  const baseline = getBaseline(collection);
+  const [form, setForm] = React.useState(baseline);
   const [saving, setSaving] = React.useState(false);
-
-  const baseline = React.useMemo(() => {
-    if (!collection) return empty;
-    return {
-      name: collection.name,
-      slug: collection.slug,
-      description: collection.description,
-      tagline: collection.tagline,
-      heroImage: collection.heroImage,
-      image: collection.image,
-      sortOrder: String(collection.sortOrder ?? 0),
-      published: collection.published,
-    };
-  }, [collection]);
-
-  React.useEffect(() => {
-    setForm(baseline);
-  }, [baseline]);
 
   const hasRequired = Boolean(
     form.name.trim() &&
@@ -95,6 +93,11 @@ export function CollectionForm({
 
     if (!payload.name || !payload.slug || !payload.description || !payload.tagline) {
       toastError(new Error("Fill in name, slug, tagline, and description"), "Missing details");
+      return;
+    }
+
+    if (!payload.image || !payload.heroImage) {
+      toastError(new Error("Upload both card and hero images"), "Missing images");
       return;
     }
 
@@ -175,29 +178,23 @@ export function CollectionForm({
               required
             />
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1.5 block text-xs uppercase tracking-wider text-muted-foreground">
-                Card image path
-              </label>
-              <Input
-                value={form.image}
-                onChange={(e) => updateField("image", e.target.value)}
-                placeholder="/images/collections/wedding.jpg"
-                required
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-xs uppercase tracking-wider text-muted-foreground">
-                Hero image path
-              </label>
-              <Input
-                value={form.heroImage}
-                onChange={(e) => updateField("heroImage", e.target.value)}
-                placeholder="/images/collections/wedding-hero.jpg"
-                required
-              />
-            </div>
+          <div className="grid gap-6 sm:grid-cols-2">
+            <ImageUpload
+              folder="collections"
+              value={form.image ? [form.image] : []}
+              onChange={(urls) => updateField("image", urls[0] ?? "")}
+              maxFiles={1}
+              previewLayout="cover"
+              label="Card image"
+            />
+            <ImageUpload
+              folder="collections"
+              value={form.heroImage ? [form.heroImage] : []}
+              onChange={(urls) => updateField("heroImage", urls[0] ?? "")}
+              maxFiles={1}
+              previewLayout="cover"
+              label="Hero image"
+            />
           </div>
           <div className="flex flex-wrap items-center gap-4">
             <div>

@@ -99,6 +99,59 @@ const siteSettingsFields = z.object({
 
 export const updateSiteSettingsSchema = z.object({ body: siteSettingsFields.partial() });
 
+export const createStaffUserSchema = z.object({
+  body: z.object({
+    name: z.string().min(2).max(255),
+    email: z.string().email(),
+    password: z.string().min(8).max(128),
+    phone: z.string().min(7).max(20).optional().nullable(),
+    role: z.enum(['admin', 'user']).default('admin'),
+  }),
+});
+
+export const updateStaffUserSchema = z.object({
+  params: z.object({ id: z.string().uuid() }),
+  body: z.object({
+    name: z.string().min(2).max(255).optional(),
+    email: z.string().email().nullable().optional(),
+    phone: z.string().min(7).max(20).nullable().optional(),
+    avatarUrl: z.string().url().nullable().optional(),
+    role: z.enum(['admin', 'user']).optional(),
+    emailVerified: z.boolean().optional(),
+    phoneVerified: z.boolean().optional(),
+    password: z.string().min(8).max(128).optional(),
+  }),
+});
+
+export const createBillSchema = z.object({
+  body: z.object({
+    customerName: z.string().min(2).max(255),
+    customerPhone: z
+      .string()
+      .trim()
+      .transform((value) => value.replace(/\D/g, ''))
+      .pipe(
+        z
+          .string()
+          .min(10, 'Enter phone with country code (e.g. 919876543210)')
+          .max(15, 'Phone number is too long'),
+      ),
+    customerEmail: z.string().email().nullable().optional(),
+    amount: z.number().int().positive(),
+    description: z.string().max(2000).optional(),
+    items: z
+      .array(
+        z.object({
+          label: z.string().min(1).max(255),
+          amount: z.number().int().nonnegative(),
+        }),
+      )
+      .max(50)
+      .optional(),
+    notes: z.string().max(2000).optional(),
+  }),
+});
+
 export type CollectionInput = z.infer<typeof createCollectionSchema>['body'];
 export type OfferInput = z.infer<typeof createOfferSchema>['body'];
 export type CategoryInput = z.infer<typeof createCategorySchema>['body'];

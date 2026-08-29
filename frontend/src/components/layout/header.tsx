@@ -104,8 +104,8 @@ export function Header() {
   const [searchOpen, setSearchOpen] = React.useState(false);
   const { theme, toggle, mounted } = useTheme();
   const overHero = isHome && !scrolled;
-  const { user, wishlistSlugs } = useSession();
-  const isAdmin = isAdminUser(user);
+  const { user, wishlistSlugs, ready } = useSession();
+  const isAdmin = ready && isAdminUser(user);
   const wishlistCount = wishlistSlugs.size;
 
   React.useEffect(() => {

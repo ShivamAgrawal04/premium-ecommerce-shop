@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import {
   Card,
   CardContent,
@@ -87,7 +88,12 @@ export default function AccountPage() {
 function AccountPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { user: sessionUser, adoptUser, clearSession } = useSession();
+  const {
+    user: sessionUser,
+    ready: sessionReady,
+    adoptUser,
+    clearSession,
+  } = useSession();
   const [localTab, setLocalTab] = React.useState<AccountTab>("profile");
   const tab = parseAccountTab(searchParams.get("tab")) ?? localTab;
   const [user, setUser] = React.useState<User | null>(sessionUser);
@@ -110,44 +116,72 @@ function AccountPageContent() {
   const [wishlist, setWishlist] = React.useState<WishlistItem[]>([]);
   const [wishlistLoading, setWishlistLoading] = React.useState(true);
 
-  const verified = user ? isVerifiedUser(user) : false;
-  const isAdmin = isAdminUser(user) || isAdminUser(sessionUser);
+  const displayUser = user ?? sessionUser;
+  const verified = displayUser ? isVerifiedUser(displayUser) : false;
+  const isAdmin = isAdminUser(displayUser);
 
   React.useEffect(() => {
+    let cancelled = false;
+
     getAuthConfig()
-      .then(setConfig)
+      .then((next) => {
+        if (!cancelled) setConfig(next);
+      })
       .catch(() => undefined);
+
+    if (!sessionReady) return;
+
+    if (!sessionUser) {
+      router.replace("/login");
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    // Soft refresh profile in background; session already paints the page.
     getCurrentUser()
       .then(async (currentUser) => {
+        if (cancelled) return;
         setUser(currentUser);
         setName(currentUser.name ?? "");
         setAvatarUrl(currentUser.avatarUrl ?? null);
-        // Keep header/session role in sync (fixes shield missing until reload)
         await adoptUser(currentUser).catch(() => undefined);
 
         if (isVerifiedUser(currentUser)) {
           getWishlist()
-            .then(setWishlist)
+            .then((items) => {
+              if (!cancelled) setWishlist(items);
+            })
             .catch(() => undefined)
-            .finally(() => setWishlistLoading(false));
-        } else {
+            .finally(() => {
+              if (!cancelled) setWishlistLoading(false);
+            });
+        } else if (!cancelled) {
           setWishlistLoading(false);
         }
       })
       .catch((reason) => {
+        if (cancelled) return;
         if (reason instanceof ApiClientError && reason.status === 401) {
           clearSession();
           router.replace("/login");
           return;
         }
-        setLoadingError(
-          reason instanceof Error
-            ? reason.message
-            : "We couldn’t load your account right now.",
-        );
-        toastError(reason, "We couldn’t load your account right now.");
+        if (!sessionUser) {
+          setLoadingError(
+            reason instanceof Error
+              ? reason.message
+              : "We couldn’t load your account right now.",
+          );
+          toastError(reason, "We couldn’t load your account right now.");
+        }
+        setWishlistLoading(false);
       });
-  }, [router, adoptUser, clearSession]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [router, adoptUser, clearSession, sessionReady, sessionUser]);
 
   async function saveProfile(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -168,13 +202,14 @@ function AccountPageContent() {
   }
 
   async function signOut() {
-    await logout().catch(() => undefined);
+    // Clear UI first so header admin links disappear immediately.
     clearSession();
+    await logout().catch(() => undefined);
     router.replace("/");
   }
 
   async function resendEmail() {
-    const email = user?.email;
+    const email = displayUser?.email;
     if (!email) return;
     setMessage("");
     setError("");
@@ -216,13 +251,24 @@ function AccountPageContent() {
     }
   }
 
-  if (!user) {
+  if (!sessionReady && !displayUser) {
+    return (
+      <>
+        <PageHeader title="My Account" />
+        <div className="px-6 pb-20 text-center sm:px-10 lg:px-16 xl:px-24 2xl:px-32">
+          <p className="text-sm text-muted-foreground">Opening account…</p>
+        </div>
+      </>
+    );
+  }
+
+  if (!displayUser) {
     return (
       <>
         <PageHeader title="My Account" />
         <div className="px-6 pb-20 text-center sm:px-10 lg:px-16 xl:px-24 2xl:px-32">
           <p className="text-sm text-red-600">
-            {loadingError || "Loading account..."}
+            {loadingError || "Redirecting to sign in…"}
           </p>
           {loadingError && (
             <Button
@@ -237,6 +283,9 @@ function AccountPageContent() {
       </>
     );
   }
+
+  // displayUser is guaranteed non-null below
+  const accountUser = displayUser;
 
   if (!verified) {
     return (
@@ -258,15 +307,15 @@ function AccountPageContent() {
             </CardHeader>
             <CardContent className="space-y-5 text-center">
               <div className="space-y-1.5 text-sm text-muted-foreground">
-                {user.email && <p>Email: {user.email}</p>}
-                {user.phone && <p>Phone: {user.phone}</p>}
+                {accountUser.email && <p>Email: {accountUser.email}</p>}
+                {accountUser.phone && <p>Phone: {accountUser.phone}</p>}
                 <p>
                   Email:{" "}
-                  {user.emailVerified ? "Confirmed" : "Not confirmed yet"}
+                  {accountUser.emailVerified ? "Confirmed" : "Not confirmed yet"}
                 </p>
                 <p>
                   Phone:{" "}
-                  {user.phoneVerified ? "Confirmed" : "Not confirmed yet"}
+                  {accountUser.phoneVerified ? "Confirmed" : "Not confirmed yet"}
                 </p>
               </div>
 
@@ -276,13 +325,13 @@ function AccountPageContent() {
               {error && <p className="text-sm text-red-600">{error}</p>}
 
               <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
-                {user.email && !user.emailVerified && (
+                {accountUser.email && !accountUser.emailVerified && (
                   <Button type="button" variant="brand" onClick={resendEmail}>
                     <MailCheck className="h-4 w-4" />
                     Resend confirmation email
                   </Button>
                 )}
-                {!user.phoneVerified && config?.enableMobileAuth && (
+                {!accountUser.phoneVerified && config?.enableMobileAuth && (
                   <Button asChild variant="outline">
                     <Link href="/login">Confirm with phone OTP</Link>
                   </Button>
@@ -324,9 +373,9 @@ function AccountPageContent() {
                   )}
                 </div>
                 <div className="min-w-0">
-                  <p className="truncate font-medium">{user.name ?? "Guest"}</p>
+                  <p className="truncate font-medium">{accountUser.name ?? "Guest"}</p>
                   <p className="truncate text-xs text-muted-foreground">
-                    {user.email ?? user.phone ?? "No contact linked"}
+                    {accountUser.email ?? accountUser.phone ?? "No contact linked"}
                   </p>
                 </div>
               </div>
@@ -420,11 +469,11 @@ function AccountPageContent() {
                     />
 
                     <div className="space-y-1.5 text-sm text-muted-foreground">
-                      <p>{user.email ?? "No email linked"}</p>
-                      <p>Phone: {user.phone ?? "No phone linked"}</p>
-                      {user.linkedProviders &&
-                        user.linkedProviders.length > 0 && (
-                          <p>Linked: {user.linkedProviders.join(", ")}</p>
+                      <p>{accountUser.email ?? "No email linked"}</p>
+                      <p>Phone: {accountUser.phone ?? "No phone linked"}</p>
+                      {accountUser.linkedProviders &&
+                        accountUser.linkedProviders.length > 0 && (
+                          <p>Linked: {accountUser.linkedProviders.join(", ")}</p>
                         )}
                     </div>
 
@@ -542,9 +591,9 @@ function AccountPageContent() {
             )}
 
             {tab === "security" &&
-              user.email &&
-              (!user.linkedProviders ||
-                user.linkedProviders.length === 0) && (
+              accountUser.email &&
+              (!accountUser.linkedProviders ||
+                accountUser.linkedProviders.length === 0) && (
                 <Card>
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2 font-display text-xl">
@@ -561,7 +610,7 @@ function AccountPageContent() {
                         type="text"
                         name="username"
                         autoComplete="username"
-                        value={user.email ?? ""}
+                        value={accountUser.email ?? ""}
                         readOnly
                         tabIndex={-1}
                         className="sr-only"
@@ -574,9 +623,8 @@ function AccountPageContent() {
                         >
                           Current password
                         </label>
-                        <Input
+                        <PasswordInput
                           id="current-password"
-                          type="password"
                           autoComplete="current-password"
                           required
                           value={passwords.currentPassword}
@@ -595,9 +643,8 @@ function AccountPageContent() {
                         >
                           New password
                         </label>
-                        <Input
+                        <PasswordInput
                           id="new-password"
-                          type="password"
                           autoComplete="new-password"
                           required
                           minLength={8}
@@ -629,11 +676,11 @@ function AccountPageContent() {
               )}
 
             {tab === "security" &&
-              user.linkedProviders &&
-              user.linkedProviders.length > 0 && (
+              accountUser.linkedProviders &&
+              accountUser.linkedProviders.length > 0 && (
                 <Card>
                   <CardContent className="py-8 text-center text-muted-foreground">
-                    You signed in with {user.linkedProviders.join(" / ")}. Please
+                    You signed in with {accountUser.linkedProviders.join(" / ")}. Please
                     update your password from that account instead.
                   </CardContent>
                 </Card>

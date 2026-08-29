@@ -8,6 +8,7 @@ interface SessionContextValue {
   ready: boolean;
   wishlistSlugs: ReadonlySet<string>;
   refreshSession: () => Promise<void>;
+  /** Optimistically apply login user and sync in background. Returns immediately. */
   adoptUser: (user: User) => Promise<User>;
   clearSession: () => void;
 }
@@ -61,26 +62,32 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   /**
-   * Optimistically apply the login/register user, invalidate any in-flight
-   * getSession from page load, then re-fetch the canonical session (role, etc.).
+   * Apply login/register user immediately for instant header/nav updates,
+   * then reconcile with the server in the background.
+   * If the server says there is no session, clear the user (prevents ghost admin after logout).
    */
   const adoptUser = React.useCallback(async (nextUser: User) => {
-    // Invalidate any in-flight load from initial mount / wishlist refresh
     const loadId = ++loadIdRef.current;
     setUser(nextUser);
     setReady(true);
 
-    try {
-      const next = await loadSessionState();
-      if (loadId !== loadIdRef.current) return nextUser;
-      const resolved = next.user ?? nextUser;
-      setUser(resolved);
-      setWishlistSlugs(next.wishlistSlugs);
-      return resolved;
-    } catch {
-      if (loadId !== loadIdRef.current) return nextUser;
-      return nextUser;
-    }
+    void (async () => {
+      try {
+        const next = await loadSessionState();
+        if (loadId !== loadIdRef.current) return;
+        if (!next.user) {
+          setUser(null);
+          setWishlistSlugs(new Set());
+          return;
+        }
+        setUser(next.user);
+        setWishlistSlugs(next.wishlistSlugs);
+      } catch {
+        // Keep optimistic user on transient network errors during login.
+      }
+    })();
+
+    return nextUser;
   }, []);
 
   const clearSession = React.useCallback(() => {

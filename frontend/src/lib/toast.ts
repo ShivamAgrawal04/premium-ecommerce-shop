@@ -1,5 +1,6 @@
 import { toast as sonnerToast } from "sonner";
 import { ApiClientError } from "@/lib/api";
+import { logger } from "@/lib/logger";
 
 function friendlyMessage(error: ApiClientError, fallback: string): string {
   const message = error.message.toLowerCase();
@@ -22,14 +23,24 @@ function friendlyMessage(error: ApiClientError, fallback: string): string {
   if (message.includes("connect") || message.includes("network")) {
     return "We couldn’t connect right now. Check your internet and try again.";
   }
+  if (
+    message.includes("customerphone") ||
+    message.includes("customer phone") ||
+    (message.includes("phone") && message.includes("too small"))
+  ) {
+    return "Enter a valid phone with country code (e.g. 919876543210).";
+  }
   if (message.includes("validation") || message.includes("invalid")) {
+    // Prefer the API’s field detail when it’s short and readable
+    if (error.message.length < 160 && !message.includes("/admin")) {
+      return error.message.replace(/^validation failed:\s*/i, "");
+    }
     return "Please check your details and try again.";
   }
   if (message.includes("verified") || message.includes("verification")) {
     return "Please verify your account to continue.";
   }
 
-  // Prefer a short, human API message when it already reads like customer copy
   if (
     error.message &&
     error.message.length < 120 &&
@@ -64,21 +75,30 @@ export function toastError(
   fallback = "Something went wrong. Please try again.",
 ) {
   if (error instanceof ApiClientError) {
-    if (process.env.NODE_ENV === "development") {
-      console.error("[api]", error.status, error.endpoint, error.message);
-    }
+    logger.warn("API request failed", {
+      status: error.status,
+      endpoint: error.endpoint,
+      message: error.message,
+    });
     sonnerToast.error(friendlyMessage(error, fallback), { duration: 5000 });
     return;
   }
 
   if (error instanceof Error) {
-    if (process.env.NODE_ENV === "development") {
-      console.error(error);
-    }
-    sonnerToast.error(fallback, { duration: 5000 });
+    logger.error("Unexpected error", {
+      name: error.name,
+      message: error.message,
+    });
+    sonnerToast.error(
+      error.message.length > 0 && error.message.length < 120
+        ? error.message
+        : fallback,
+      { duration: 5000 },
+    );
     return;
   }
 
+  logger.error("Unknown error", error);
   sonnerToast.error(fallback);
 }
 

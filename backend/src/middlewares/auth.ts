@@ -1,16 +1,14 @@
-// src/middlewares/auth.ts
-
 import type { Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { env } from '@/config/env.js';
 import { ApiError } from '@/shared/errors/api-error.js';
+import { normalizeRole } from '@/shared/roles.js';
 import type { AuthenticatedRequest, UserPayload } from '@/shared/types/index.js';
 
 export const authenticate = (req: AuthenticatedRequest, _res: Response, next: NextFunction) => {
   try {
     let token: string | undefined;
 
-    // Check httpOnly accessToken cookie as primary source
     if (req.cookies && req.cookies.accessToken) {
       token = req.cookies.accessToken;
     } else {
@@ -25,7 +23,10 @@ export const authenticate = (req: AuthenticatedRequest, _res: Response, next: Ne
     }
 
     const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET) as UserPayload;
-    req.user = decoded;
+    req.user = {
+      ...decoded,
+      role: normalizeRole(decoded.role),
+    };
 
     next();
   } catch (error) {
@@ -45,15 +46,16 @@ export const authorize = (...allowedRoles: string[]) => {
       return next(ApiError.unauthorized());
     }
 
-    if (!allowedRoles.includes(req.user.role)) {
+    const role = normalizeRole(req.user.role);
+    const allowed = allowedRoles.map((item) => normalizeRole(item));
+
+    if (!allowed.includes(role)) {
       return next(ApiError.forbidden('You do not have permission to perform this action'));
     }
-
     next();
   };
 };
 
-/** Sets req.user when a valid token is present; never rejects unauthenticated requests. */
 export const optionalAuthenticate = (
   req: AuthenticatedRequest,
   _res: Response,
@@ -73,10 +75,13 @@ export const optionalAuthenticate = (
 
     if (token) {
       const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET) as UserPayload;
-      req.user = decoded;
+      req.user = {
+        ...decoded,
+        role: normalizeRole(decoded.role),
+      };
     }
   } catch {
-    // Expired or invalid tokens are treated as signed-out for optional auth.
+    // ignore
   }
 
   next();
